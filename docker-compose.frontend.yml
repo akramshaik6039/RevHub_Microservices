@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # Main Shell Application
+  main-shell:
+    build: ./frontend-services/main-shell
+    container_name: revhub-main-shell
+    ports:
+      - "4200:4200"
+    networks:
+      - revhub-frontend-network
+
+  # Micro-Frontend Services
+  user-frontend:
+    build: ./frontend-services/user-frontend
+    container_name: revhub-user-frontend
+    ports:
+      - "4201:4201"
+    networks:
+      - revhub-frontend-network
+
+  post-frontend:
+    build: ./frontend-services/post-frontend
+    container_name: revhub-post-frontend
+    ports:
+      - "4202:4202"
+    networks:
+      - revhub-frontend-network
+
+  chat-frontend:
+    build: ./frontend-services/chat-frontend
+    container_name: revhub-chat-frontend
+    ports:
+      - "4203:4203"
+    networks:
+      - revhub-frontend-network
+
+networks:
+  revhub-frontend-network:
+    driver: bridge

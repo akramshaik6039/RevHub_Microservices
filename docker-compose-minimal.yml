@@ -1,0 +1,49 @@
+# Docker Compose for RevHub Microservices - Minimal Setup
+
+services:
+  # Core Infrastructure
+  mysql:
+    image: mysql:8.0
+    container_name: revhub-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./infrastructure/databases/init-mysql.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - revhub-network
+
+  mongodb:
+    image: mongo:7.0
+    container_name: revhub-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: revhub_chat
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - revhub-network
+
+  redis:
+    image: redis:7.0-alpine
+    container_name: revhub-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - revhub-network
+
+volumes:
+  mysql_data:
+  mongodb_data:
+  redis_data:
+
+networks:
+  revhub-network:
+    driver: bridge

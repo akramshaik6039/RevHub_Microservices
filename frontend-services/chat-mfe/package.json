@@ -1,0 +1,25 @@
+{
+  "name": "chat-mfe",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "ng serve --port 4204",
+    "build": "ng build"
+  },
+  "dependencies": {
+    "@angular-architects/module-federation-runtime": "^18.0.0",
+    "@angular/common": "^18.0.0",
+    "@angular/core": "^18.0.0",
+    "@angular/forms": "^18.0.0",
+    "@angular/router": "^18.0.0",
+    "bootstrap": "^5.3.3",
+    "rxjs": "~7.8.0",
+    "sockjs-client": "^1.6.1",
+    "stompjs": "^2.3.3"
+  },
+  "devDependencies": {
+    "@angular-architects/module-federation": "^18.0.0",
+    "@angular/cli": "^18.0.0",
+    "@angular/compiler-cli": "^18.0.0",
+    "typescript": "~5.4.2"
+  }
+}

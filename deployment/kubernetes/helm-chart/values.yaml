@@ -1,0 +1,83 @@
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+
+image:
+  registry: revhub
+  tag: latest
+  pullPolicy: IfNotPresent
+
+services:
+  userService:
+    enabled: true
+    replicas: 3
+    port: 8081
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+  
+  postService:
+    enabled: true
+    replicas: 3
+    port: 8082
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+  
+  apiGateway:
+    enabled: true
+    replicas: 2
+    port: 8080
+    service:
+      type: LoadBalancer
+    resources:
+      requests:
+        memory: "256Mi"
+        cpu: "125m"
+      limits:
+        memory: "512Mi"
+        cpu: "250m"
+
+mysql:
+  enabled: true
+  auth:
+    rootPassword: "secure-password"
+    database: "revhub"
+  primary:
+    persistence:
+      enabled: true
+      size: 20Gi
+
+mongodb:
+  enabled: true
+  auth:
+    enabled: true
+    rootPassword: "secure-password"
+  persistence:
+    enabled: true
+    size: 20Gi
+
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "secure-password"
+  master:
+    persistence:
+      enabled: true
+      size: 8Gi
+
+monitoring:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+    adminPassword: "admin"

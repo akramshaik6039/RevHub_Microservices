@@ -1,0 +1,18 @@
+{
+  "name": "revhub-frontend",
+  "version": "1.0.0",
+  "scripts": {
+    "install:all": "npm install && cd shell && npm install && cd ../auth-mfe && npm install && cd ../feed-mfe && npm install && cd ../profile-mfe && npm install && cd ../chat-mfe && npm install && cd ../notifications-mfe && npm install",
+    "start:shell": "cd shell && npm start",
+    "start:auth": "cd auth-mfe && npm start",
+    "start:feed": "cd feed-mfe && npm start",
+    "start:profile": "cd profile-mfe && npm start",
+    "start:chat": "cd chat-mfe && npm start",
+    "start:notifications": "cd notifications-mfe && npm start",
+    "start:all": "concurrently \"npm run start:shell\" \"npm run start:auth\" \"npm run start:feed\" \"npm run start:profile\" \"npm run start:chat\" \"npm run start:notifications\"",
+    "build:all": "cd shell && npm run build && cd ../auth-mfe && npm run build && cd ../feed-mfe && npm run build && cd ../profile-mfe && npm run build && cd ../chat-mfe && npm run build && cd ../notifications-mfe && npm run build"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

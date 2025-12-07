@@ -1,0 +1,8 @@
+.create-post-card {
+  border: 1px solid var(--border-color);
+}
+
+textarea:focus {
+  outline: none;
+  box-shadow: none;
+}

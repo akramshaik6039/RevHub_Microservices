@@ -1,0 +1,17 @@
+.navbar {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.nav-link {
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.nav-link:hover {
+  color: var(--primary-color) !important;
+}
+
+.nav-link.active {
+  color: var(--primary-color) !important;
+  border-bottom: 2px solid var(--primary-color);
+}

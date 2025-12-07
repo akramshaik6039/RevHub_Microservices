@@ -1,0 +1,21 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8080/auth/realms/revhub
+          jwk-set-uri: http://localhost:8080/auth/realms/revhub/protocol/openid_connect/certs
+      client:
+        registration:
+          revhub:
+            client-id: revhub-client
+            client-secret: ${OAUTH2_CLIENT_SECRET:secret}
+            scope: openid,profile,email
+            authorization-grant-type: authorization_code
+            redirect-uri: http://localhost:8080/login/oauth2/code/revhub
+        provider:
+          revhub:
+            authorization-uri: http://localhost:8080/auth/realms/revhub/protocol/openid_connect/auth
+            token-uri: http://localhost:8080/auth/realms/revhub/protocol/openid_connect/token
+            user-info-uri: http://localhost:8080/auth/realms/revhub/protocol/openid_connect/userinfo
+            jwk-set-uri: http://localhost:8080/auth/realms/revhub/protocol/openid_connect/certs

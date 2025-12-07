@@ -1,0 +1,134 @@
+pipeline {
+    agent any
+    
+    environment {
+        DOCKER_REGISTRY = 'your-registry.com'
+        DOCKER_REPO = 'revhub'
+        KUBECONFIG = credentials('kubeconfig')
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        
+        stage('Build Services') {
+            parallel {
+                stage('User Service') {
+                    steps {
+                        dir('backend-services/user-service') {
+                            sh 'mvn clean package -DskipTests'
+                        }
+                    }
+                }
+                stage('Post Service') {
+                    steps {
+                        dir('backend-services/post-service') {
+                            sh 'mvn clean package -DskipTests'
+                        }
+                    }
+                }
+                stage('API Gateway') {
+                    steps {
+                        dir('backend-services/api-gateway') {
+                            sh 'mvn clean package -DskipTests'
+                        }
+                    }
+                }
+            }
+        }
+        
+        stage('Unit Tests') {
+            parallel {
+                stage('User Service Tests') {
+                    steps {
+                        dir('backend-services/user-service') {
+                            sh 'mvn test'
+                        }
+                    }
+                    post {
+                        always {
+                            publishTestResults testResultsPattern: 'backend-services/user-service/target/surefire-reports/*.xml'
+                        }
+                    }
+                }
+            }
+        }
+        
+        stage('Integration Tests') {
+            steps {
+                dir('testing/integration-tests') {
+                    sh 'docker-compose -f docker-compose.test.yml up --build --abort-on-container-exit'
+                }
+            }
+            post {
+                always {
+                    sh 'docker-compose -f testing/integration-tests/docker-compose.test.yml down'
+                }
+            }
+        }
+        
+        stage('Build Docker Images') {
+            parallel {
+                stage('User Service Image') {
+                    steps {
+                        dir('backend-services/user-service') {
+                            sh "docker build -t ${DOCKER_REGISTRY}/${DOCKER_REPO}/user-service:${BUILD_NUMBER} ."
+                        }
+                    }
+                }
+                stage('Post Service Image') {
+                    steps {
+                        dir('backend-services/post-service') {
+                            sh "docker build -t ${DOCKER_REGISTRY}/${DOCKER_REPO}/post-service:${BUILD_NUMBER} ."
+                        }
+                    }
+                }
+            }
+        }
+        
+        stage('Push Images') {
+            steps {
+                sh "docker push ${DOCKER_REGISTRY}/${DOCKER_REPO}/user-service:${BUILD_NUMBER}"
+                sh "docker push ${DOCKER_REGISTRY}/${DOCKER_REPO}/post-service:${BUILD_NUMBER}"
+            }
+        }
+        
+        stage('Deploy to Staging') {
+            steps {
+                sh "helm upgrade --install revhub-staging ./deployment/kubernetes/helm-chart --set image.tag=${BUILD_NUMBER} --namespace staging"
+            }
+        }
+        
+        stage('Load Tests') {
+            steps {
+                sh 'k6 run testing/load-tests/load-test.js'
+            }
+        }
+        
+        stage('Deploy to Production') {
+            when {
+                branch 'main'
+            }
+            steps {
+                input message: 'Deploy to production?', ok: 'Deploy'
+                sh "helm upgrade --install revhub-prod ./deployment/kubernetes/helm-chart --set image.tag=${BUILD_NUMBER} --namespace production"
+            }
+        }
+    }
+    
+    post {
+        always {
+            cleanWs()
+        }
+        failure {
+            emailext (
+                subject: "Build Failed: ${env.JOB_NAME} - ${env.BUILD_NUMBER}",
+                body: "Build failed. Check console output at ${env.BUILD_URL}",
+                to: "devops@revhub.com"
+            )
+        }
+    }
+}

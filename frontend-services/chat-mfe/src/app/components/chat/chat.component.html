@@ -1,0 +1,59 @@
+<div class="chat-container">
+  <div class="row g-0">
+    <div class="col-md-4 border-end">
+      <div class="conversations-list">
+        <h5 class="p-3 border-bottom">Messages</h5>
+        <div 
+          class="conversation-item p-3 border-bottom" 
+          *ngFor="let conv of conversations()"
+          [class.active]="selectedConversation()?.userId === conv.userId"
+          (click)="selectConversation(conv)">
+          <div class="d-flex align-items-center">
+            <div class="avatar-small me-3">{{ conv.username?.charAt(0).toUpperCase() }}</div>
+            <div>
+              <strong>{{ conv.username }}</strong>
+              <p class="text-muted mb-0 small">{{ conv.lastMessage }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      <div class="chat-window" *ngIf="selectedConversation()">
+        <div class="chat-header p-3 border-bottom">
+          <strong>{{ selectedConversation()?.username }}</strong>
+        </div>
+
+        <div class="messages-container p-3">
+          <div 
+            class="message mb-3" 
+            *ngFor="let msg of messages()"
+            [class.sent]="msg.senderId === currentUserId"
+            [class.received]="msg.senderId !== currentUserId">
+            <div class="message-bubble">
+              {{ msg.content }}
+              <div class="message-time">{{ msg.timestamp | date:'short' }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="message-input p-3 border-top">
+          <div class="input-group">
+            <input 
+              type="text" 
+              class="form-control" 
+              placeholder="Type a message..."
+              [(ngModel)]="newMessage"
+              (keyup.enter)="sendMessage()">
+            <button class="btn btn-primary" (click)="sendMessage()">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="empty-state" *ngIf="!selectedConversation()">
+        <p class="text-muted">Select a conversation to start messaging</p>
+      </div>
+    </div>
+  </div>
+</div>

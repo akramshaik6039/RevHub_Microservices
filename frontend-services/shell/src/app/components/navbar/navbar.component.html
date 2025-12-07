@@ -1,0 +1,48 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom sticky-top">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold text-primary" routerLink="/feed">RevHub</a>
+    
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto" *ngIf="isAuthenticated()">
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/feed" routerLinkActive="active">
+            <i class="bi bi-house-door"></i> Feed
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/notifications" routerLinkActive="active">
+            <i class="bi bi-bell"></i> Notifications
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/chat" routerLinkActive="active">
+            <i class="bi bi-chat"></i> Messages
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/profile" routerLinkActive="active">
+            <i class="bi bi-person"></i> Profile
+          </a>
+        </li>
+        <li class="nav-item">
+          <button class="btn btn-link nav-link" (click)="logout()">
+            <i class="bi bi-box-arrow-right"></i> Logout
+          </button>
+        </li>
+      </ul>
+      
+      <ul class="navbar-nav ms-auto" *ngIf="!isAuthenticated()">
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/auth/login">Login</a>
+        </li>
+        <li class="nav-item">
+          <a class="btn btn-primary" routerLink="/auth/register">Sign Up</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

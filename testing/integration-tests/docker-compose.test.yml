@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Test Infrastructure
+  mysql-test:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: test
+      MYSQL_DATABASE: revhub_test
+    ports:
+      - "3307:3306"
+    tmpfs:
+      - /var/lib/mysql
+
+  mongodb-test:
+    image: mongo:7.0
+    ports:
+      - "27018:27017"
+    tmpfs:
+      - /data/db
+
+  redis-test:
+    image: redis:7.0-alpine
+    ports:
+      - "6380:6379"
+
+  kafka-test:
+    image: confluentinc/cp-kafka:7.4.0
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-test:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9093:9092"
+    depends_on:
+      - zookeeper-test
+
+  zookeeper-test:
+    image: confluentinc/cp-zookeeper:7.4.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2182
+      ZOOKEEPER_TICK_TIME: 2000
+
+  # Integration Test Runner
+  integration-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    environment:
+      - SPRING_PROFILES_ACTIVE=test
+      - MYSQL_URL=jdbc:mysql://mysql-test:3306/revhub_test
+      - MONGODB_URI=mongodb://mongodb-test:27017/revhub_test
+      - REDIS_HOST=redis-test
+      - KAFKA_BOOTSTRAP_SERVERS=kafka-test:9092
+    depends_on:
+      - mysql-test
+      - mongodb-test
+      - redis-test
+      - kafka-test
+    command: mvn test -Dtest=**/*IntegrationTest

@@ -1,0 +1,322 @@
+# Docker Compose for RevHub Microservices
+
+services:
+  # Infrastructure Services
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: revhub-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - revhub-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: revhub-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: true
+    networks:
+      - revhub-network
+
+  consul:
+    image: hashicorp/consul:1.16
+    container_name: revhub-consul
+    ports:
+      - "8500:8500"
+    command: agent -server -bootstrap-expect=1 -ui -client=0.0.0.0
+    networks:
+      - revhub-network
+
+  # Databases
+  mysql:
+    image: mysql:8.0
+    container_name: revhub-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_CHARACTER_SET_SERVER: utf8mb4
+      MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./infrastructure/databases/init-mysql.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - revhub-network
+
+  mongodb:
+    image: mongo:7.0
+    container_name: revhub-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: revhub_chat
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - revhub-network
+
+  redis:
+    image: redis:7.0-alpine
+    container_name: revhub-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - revhub-network
+
+  # Monitoring Stack
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: revhub-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infrastructure/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    networks:
+      - revhub-network
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: revhub-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infrastructure/monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    networks:
+      - revhub-network
+
+  # Logging Stack
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.8.0
+    container_name: revhub-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - revhub-network
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.8.0
+    container_name: revhub-kibana
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+    networks:
+      - revhub-network
+
+  # API Gateway
+  api-gateway:
+    build: ./backend-services/api-gateway
+    container_name: revhub-api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - consul
+      - kafka
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  # Backend Services
+  user-service:
+    build: ./backend-services/user-service
+    container_name: revhub-user-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mysql
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/revhub_users?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  post-service:
+    build: ./backend-services/post-service
+    container_name: revhub-post-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - mysql
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/revhub_posts?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  social-service:
+    build: ./backend-services/social-service
+    container_name: revhub-social-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      - mysql
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/revhub_social?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  chat-service:
+    build: ./backend-services/chat-service
+    container_name: revhub-chat-service
+    ports:
+      - "8084:8084"
+    depends_on:
+      - mongodb
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/revhub_chat
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  notification-service:
+    build: ./backend-services/notification-service
+    container_name: revhub-notification-service
+    ports:
+      - "8085:8085"
+    depends_on:
+      - mongodb
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/revhub_notifications
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  feed-service:
+    build: ./backend-services/feed-service
+    container_name: revhub-feed-service
+    ports:
+      - "8086:8086"
+    depends_on:
+      - mongodb
+      - redis
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/revhub_feeds
+      SPRING_DATA_REDIS_HOST: redis
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+  file-service:
+    build: ./backend-services/file-service
+    container_name: revhub-file-service
+    ports:
+      - "8089:8089"
+    depends_on:
+      - mysql
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/revhub_files?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      CONSUL_HOST: consul
+    volumes:
+      - file_uploads:/app/uploads
+    networks:
+      - revhub-network
+
+  search-service:
+    build: ./backend-services/search-service
+    container_name: revhub-search-service
+    ports:
+      - "8087:8087"
+    depends_on:
+      - mongodb
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/revhub_search
+      CONSUL_HOST: consul
+    networks:
+      - revhub-network
+
+  saga-orchestrator:
+    build: ./backend-services/saga-orchestrator
+    container_name: revhub-saga-orchestrator
+    ports:
+      - "8088:8088"
+    depends_on:
+      - mysql
+      - kafka
+      - consul
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/revhub_saga?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      CONSUL_HOST: consul
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - revhub-network
+
+volumes:
+  mysql_data:
+  mongodb_data:
+  redis_data:
+  file_uploads:
+  prometheus_data:
+  grafana_data:
+  elasticsearch_data:
+
+networks:
+  revhub-network:
+    driver: bridge
